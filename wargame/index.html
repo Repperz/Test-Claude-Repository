@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carpathian standoff</title>
+<meta name="claude:search" content="A hex-and-counter wargame set in a Carpathian mountain pass in 1944: a small modern US force against a huge Waffen-SS one. Move counters, fire artillery, fly Apache sorties and airlift troops, by hand or against the computer. Edit every counter's range, fire rate and hit ratings, and run batches of games to compare tactics. Green topographic map with blue and grey counters. Also called a tabletop board wargame or battle simulator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1d2a22;--deep:#142019;--ink:#f3f0e2;--soft:#c3cdb9;--line:#46594b;--us:#2c66a5;--ss:#55564f;--hot:#ff6a3d;--paper:#e9e4c9}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4vw,44px)}h2{font-size:34px}h3{font-size:23px}
+p{margin:0;max-width:68ch}
+header,main,section{padding:20px max(2.5vw,16px)}
+header{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between;padding-bottom:14px}
+.now{display:flex;gap:26px;font-size:15px;color:var(--soft)}.now b{display:block;font:700 25px/1.1 "Barlow Condensed",sans-serif;color:var(--ink)}
+main{padding-top:0;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
+.map{background:var(--deep);overflow:auto;border-radius:6px}.map svg{display:block;width:100%;min-width:780px;touch-action:pan-x pan-y}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:600 16px Barlow,system-ui,sans-serif;color:var(--ink);background:#2c3d32;border:1px solid var(--line);border-radius:5px;min-height:44px;padding:0 13px}
+button{cursor:pointer}button:hover{background:#3a5042}button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--hot);border-color:var(--hot);color:#24100a}button.go:hover{background:#ff8259}
+button[aria-pressed=true]{background:var(--paper);color:#1d2a22;border-color:var(--paper)}
+:focus-visible{outline:3px solid #ffd9a0;outline-offset:2px}
+aside{display:grid;gap:14px}aside .atk{display:grid;gap:6px}.atk button{text-align:left;padding:7px 12px;line-height:1.25;width:100%}.atk small{display:block;font-weight:400;font-size:14px;opacity:.85}
+#msg{min-height:3em;color:#ffd9c7}
+.bar{height:12px;background:#34463a;border-radius:3px;position:relative;margin:5px 0 3px}.bar i{display:block;height:100%;border-radius:3px;background:var(--hot)}.bar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.los{font-size:15px;color:var(--soft)}.los b{color:var(--ink)}
+#log{margin:0;padding:0;list-style:none;font-size:14.5px;color:var(--soft);max-height:150px;overflow:auto}
+section{background:var(--deep)}section+section{background:var(--bg)}.in{max-width:1240px;margin:auto;display:grid;gap:18px;padding-block:22px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px}.opts label{display:grid;gap:5px;font-size:15px;color:var(--soft)}.opts input[type=range]{padding:0;accent-color:var(--hot)}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:30px}.res dl{margin:10px 0 0;display:grid;gap:9px}.res dt{display:flex;justify-content:space-between;font-size:15px}.res dd{margin:3px 0 0;height:14px;background:var(--hot);border-radius:2px;min-width:2px}
+.big{font:700 46px/1 "Barlow Condensed",sans-serif}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:900px;font-size:15px}th{text-align:left;font-weight:600;color:var(--soft);padding:6px}td{padding:4px 6px;border-top:1px solid var(--line)}td input{width:62px;padding:0 6px;min-height:38px}
+.tag{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:8px;background:var(--ss)}.tag.US{background:var(--us)}
+.hx{cursor:pointer}.cn{cursor:pointer}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.boom{animation:b .7s ease-out forwards}@keyframes b{from{opacity:1}to{opacity:0}}}
+</style></head><body>
+<header><div><h1>Carpathian standoff</h1><p>One pass, one eighth of the battle, July 1944. Kill from range, then fall back before they reach you.</p></div>
+<div class="now" aria-live="polite"><div>Time<b id="when"></b></div><div>To act<b id="who"></b></div><div>SS off map<b id="pool"></b></div></div></header>
+<main><div style="display:grid;gap:12px"><div class="map"><svg id="map" role="group" aria-label="Hex map of the pass"></svg></div>
+<div class="row"><button class="go" id="end">End US turn</button><button id="auto">Computer plays this turn</button><button id="watch">Watch both sides</button><button id="undo">Undo</button><button id="new">New game</button>
+<button id="all" aria-pressed="false">Show hidden units</button></div></div>
+<aside><div id="sel"></div><p id="msg" aria-live="polite"></p>
+<div class="los" id="los"></div><ul id="log" aria-label="Battle log"></ul></aside></main>
+
+<section><div class="in"><h2>Test a tactic over many games</h2>
+<p>The computer plays both sides with the settings below. “Stand off” fires, then moves or airlifts troops away from contact. “Hold” keeps everyone in their dug-in positions.</p>
+<div class="opts" id="opts"></div>
+<div class="row"><button class="go" id="run">Run 40 games of each US tactic</button><span id="prog" aria-live="polite"></span></div><div class="res" id="res"></div></div></section>
+<section><div class="in"><h2>Edit the counters</h2>
+<p>These are invented game ratings, not real performance data. Ranges are in hexes. Hit ratings are out of 10, before cover, digging in, darkness and losses. A dash means the weapon can't attack that target. “Per turn” is fire missions, sorties or airlifts in a six-hour turn, shared by all of a counter's weapons. Changes apply to new games and test runs.</p>
+<div class="scroll"><table><thead><tr><th>Counter<th>Number<th>Move<th>Sight<th>Per turn<th>Attack<th>Type<th>Range<th>Troops<th>Armour<th>Guns<th>Aircraft</tr></thead><tbody id="edit"></tbody></table></div>
+<div class="row"><button id="reset">Restore default ratings</button></div>
+<h3>How a turn works</h3>
+<p>Each side can move and fire its counters in any order. Up to two friendly counters fit in a hex. Moving next to an enemy ends the move, and entering a weapon's range draws defensive fire. You can only hit what your side can see. Artillery that fires is exposed to counter-battery fire through the enemy's next turn, and moving it halves the fire missions it has left.</p>
+<p>Apaches fly from their counter's hex, attack from the safest known spot within weapon range, then return. Flak in reach shoots back. Weapons and fuel never run out, but lost troops and crews are gone. A side is beaten when its losses reach its breaking point.</p></div></section>
+<script src="engine.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), clone = x => JSON.parse(JSON.stringify(x));
+const KIND = { direct: 'Ground to ground', at: 'Anti-armour', indirect: 'Artillery', counter: 'Counter-battery', air: 'Air to ground', aa: 'Ground to air' };
+const TINT = { direct: '#ffd23f', at: '#ff6a3d', indirect: '#ff6a3d', counter: '#ff6a3d', air: '#ff6a3d' };
+const RT = 30, X = h => 34 + (h % W) * RT * 1.5, Y = h => 32 + (((h / W) | 0) + (h % W & 1) / 2) * RT * Math.sqrt(3);
+const poly = (h, r) => [0, 1, 2, 3, 4, 5].map(k => (X(h) + r * Math.cos(k * Math.PI / 3)).toFixed(1) + ',' + (Y(h) + r * Math.sin(k * Math.PI / 3)).toFixed(1)).join(' ');
+const FILL = { road: '#b9c48a', open: '#b9c48a', forest: '#6f9a5e', village: '#c9c08e', mountain: '#a59a7c' };
+const ICON = {
+  inf: '<circle cx="0" cy="-8" r="3.6"/><path d="M-5-8a5 5 0 0 1 10 0zM-4-3h8l1 9h-2l-1 6h-4l-1-6h-2z"/>',
+  tank: '<path d="M-12 1h24l-3 7H-9zM-6-5h10l2 5H-8zM4-4h11v2H5z"/>',
+  gun: '<path d="M-10 5 10-8l1.500 2.200L-6 6zM-3-3h3v9h-3z"/><circle cx="0" cy="5" r="4.500"/>',
+  truck: '<path d="M-11-4H3V4h-14zM4-2h5l3 3v3H4zM-6-9H7v2H1v3h-3v-3h-4z"/><circle cx="-6" cy="6" r="2.600"/><circle cx="7" cy="6" r="2.600"/>',
+  heli: '<path d="M-13-8h24v1.600h-24zM-2-7h2v3h-2zM-9 0c0-5 12-6 14-1l9-2v3L5 3C1 6-9 5-9 0zM-8 7H5v1.500H-8z"/>',
+  drone: '<path d="M-9-6 9 5M9-6-9 5" stroke="#fff" stroke-width="2"/><circle cx="0" cy="0" r="3.500"/><circle cx="-9" cy="-6" r="3.500"/><circle cx="9" cy="-6" r="3.500"/><circle cx="-9" cy="6" r="3.500"/><circle cx="9" cy="6" r="3.500"/>' };
+
+let T, o, g, sel = null, atk = 0, cargo = null, undo = [], showAll = false, boom = [], timer = 0;
+const tempo = () => { const t = clone(T); for (const k of ['m155', 'm105', 'apache']) t[k].rate = Math.max(1, Math.round(t[k].rate * o.tempo)); return t; };
+const human = () => g.side;
+const visible = u => showAll || !!timer || !!g.over || u.side === g.side || seen(g, u);
+const say2 = m => $('msg').textContent = m;
+
+function base() {
+  let s = '';
+  for (let h = 0; h < N; h++) {
+    const t = TERRAIN[h], x = X(h), y = Y(h);
+    s += `<polygon points="${poly(h, RT)}" fill="${FILL[t]}" stroke="#8a9468" stroke-width=".8"/>`;
+    if (t === 'forest') s += [[-12, 4], [0, -8], [11, 6]].map(([a, b]) => `<path d="M${x + a} ${y + b - 9}l7 13h-14z" fill="#416b43"/><path d="M${x + a} ${y + b - 9}l7 13h-7z" fill="#335738"/>`).join('');
+    if (t === 'mountain') s += `<path d="M${x - 22} ${y + 13}q10-14 16-29 5 6 9 14l5-6q6 12 14 21z" fill="#7e745c"/><path d="M${x - 6} ${y - 16}q5 6 9 14l3 15h-9z" fill="#665e4b"/><path d="M${x - 6} ${y - 16}l-5 10 5-2 5 3z" fill="#ece8d6"/>`;
+    if (t === 'village') s += [[-13, 2], [3, -10], [4, 8]].map(([a, b]) => `<path d="M${x + a} ${y + b}h11v7h-11z" fill="#f0e6cc"/><path d="M${x + a - 2} ${y + b}l7.500-7 7.500 7z" fill="#a8452f"/>`).join('');
+  }
+  const pts = ROAD.map((r, c) => X(c + r * W) + ',' + Y(c + r * W)).join(' ');
+  return s + `<polyline points="${pts}" fill="none" stroke="#7d6a45" stroke-width="8" stroke-linejoin="round"/><polyline points="${pts}" fill="none" stroke="#efe3bd" stroke-width="5" stroke-linejoin="round"/>`;
+}
+const BASE = base();
+
+function draw() {
+  const u = g.units.find(x => x.id === sel); if (!u) sel = null;
+  let s = BASE;
+  if (isNight(g)) s += `<rect width="1080" height="780" fill="#14264a" opacity=".38" pointer-events="none"/>`;
+  const mine = u && u.side === human() && !g.over, a = u && g.T[u.k].atk[atk];
+  const m = mine && !cargo ? reach(g, u) : new Map();
+  let drop = null;
+  if (cargo) drop = g.units.find(x => x.id === cargo);
+  for (let h = 0; h < N; h++) {
+    let f = 'transparent', op = 1;
+    if (drop ? canDrop(g, u, drop, h) : m.has(h) && h !== u.h) { f = '#fffbe0'; op = .42; }
+    s += `<polygon class="hx" data-h="${h}" points="${poly(h, RT - 1)}" fill="${f}" opacity="${op}"/>`;
+  }
+  if (u && a) {                                               // outline of the selected weapon's reach
+    const R = a.kind === 'air' ? g.T[u.k].radius + a.r : a.r;
+    let d = '';
+    for (let h = 0; h < N; h++) if (dist(h, u.h) <= R) for (let k = 0; k < 6; k++) {
+      const p = i => [X(h) + RT * Math.cos(i * Math.PI / 3), Y(h) + RT * Math.sin(i * Math.PI / 3)], [x1, y1] = p(k), [x2, y2] = p(k + 1);
+      const mx = (x1 + x2) - X(h), my = (y1 + y2) - Y(h);
+      const n = NEAR[h].find(n => Math.hypot(X(n) - mx, Y(n) - my) < 6);
+      if (n === undefined || dist(n, u.h) > R) d += `M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`;
+    }
+    s += `<path d="${d}" stroke="${TINT[a.kind] || '#8fd0ff'}" stroke-width="4" fill="none" stroke-linecap="round" pointer-events="none"/>`;
+  }
+  const stack = {};
+  for (const c of g.units) {
+    if (!visible(c)) continue;
+    const t = g.T[c.k], i = stack[c.h] = (stack[c.h] ?? -1) + 1, two = g.units.filter(x => x.h === c.h).length > 1;
+    const x = X(c.h) + (two ? i * 13 - 7 : 0), y = Y(c.h) + (two ? i * 13 - 7 : 0), on = c.id === sel, us = c.side === 'US';
+    let p = '';
+    if (mine && a && c.side !== u.side) { const k = check(g, u, atk, c); if (!k.why) p = Math.round(k.p * 100) + '%'; }
+    const spent = c.side === human() && c.shots < 1 && c.mp < 1;
+    s += `<g class="cn" data-u="${c.id}" transform="translate(${x} ${y})" opacity="${spent ? .72 : 1}"><title>${t.name}, strength ${c.st} of ${t.steps}</title>
+<rect x="-17" y="-16" width="36" height="36" rx="4" fill="#0b120d" opacity=".5"/><rect x="-18" y="-18" width="36" height="36" rx="4" fill="${us ? '#2c66a5' : '#55564f'}" stroke="${on ? '#fff' : p ? '#ff6a3d' : us ? '#8fb9e4' : '#a5a698'}" stroke-width="${on || p ? 3 : 1.2}"/>
+<g fill="#fff" transform="translate(0 -2) scale(.95)">${ICON[t.icon]}</g>${c.k === 'tiger' ? '<circle cx="12" cy="-12" r="3" fill="#ffd23f"/>' : ''}
+${[...Array(t.steps).keys()].map(j => `<rect x="${-15 + j * 30 / t.steps}" y="12" width="${30 / t.steps - 1.500}" height="3.500" fill="${j < c.st ? '#fff' : '#0004'}"/>`).join('')}
+${p ? `<rect x="-17" y="-30" width="34" height="15" rx="3" fill="#ff6a3d"/><text y="-18" text-anchor="middle" font-family="Barlow,sans-serif" font-size="13" font-weight="600" fill="#24100a">${p}</text>` : ''}</g>`;
+  }
+  s += boom.map(b => `<g class="boom" pointer-events="none"><path d="M${X(b.a)} ${Y(b.a)}L${X(b.b)} ${Y(b.b)}" stroke="#ff6a3d" stroke-width="3" stroke-dasharray="8 5"/>${b.hit ? `<circle cx="${X(b.b)}" cy="${Y(b.b)}" r="20" fill="#ff6a3d"/>` : ''}</g>`).join('');
+  boom = [];
+  $('map').setAttribute('viewBox', `2 0 ${X(W - 1) + 32} ${Y(W + W * (H - 2)) + 60}`);
+  $('map').innerHTML = s;
+  side(u, mine);
+}
+function side(u, mine) {
+  $('when').textContent = `Day ${day(g)}, ${PHASES[(g.turn - 1) % 4].toLowerCase()}`;
+  $('who').textContent = g.over ? 'Game over' : g.side;
+  $('pool').textContent = Object.values(g.pool).reduce((a, b) => a + b, 0) + ' counters';
+  $('end').textContent = `End ${g.side} turn`; $('watch').textContent = timer ? 'Pause' : 'Watch both sides';
+  $('end').disabled = $('auto').disabled = !!g.over || !!timer; $('undo').disabled = !undo.length || !!timer; $('watch').disabled = !!g.over;
+  $('all').setAttribute('aria-pressed', showAll);
+  if (u && visible(u)) {
+    const t = g.T[u.k];
+    $('sel').innerHTML = `<h3>${t.name}</h3><p style="color:var(--soft);margin:4px 0 10px">Strength ${u.st} of ${t.steps}. ${u.side === g.side ? `${+u.mp.toFixed(1)} of ${t.mv} moves and ${u.shots} of ${t.rate} ${t.radius ? (t.atk.length ? 'sorties' : 'lifts') : 'attacks'} left.` : `Moves ${t.mv}, ${t.rate} attacks a turn.`} In ${TERRAIN[u.h] === 'open' ? 'open ground' : TERRAIN[u.h] === 'road' ? 'the open, on the road' : 'a ' + TERRAIN[u.h] + ' hex'}.</p>
+<div class="atk">${t.atk.map((a, i) => `<button data-a="${i}" aria-pressed="${i === atk}">${a.name}<small>${KIND[a.kind]}, range ${a.r}${a.kind === 'air' ? ` from up to ${t.radius} hexes out` : ''}</small></button>`).join('') || `<p>${u.k === 'lift' ? 'Click a friendly ground counter to pick it up, then a pale hex to drop it.' : 'No weapons. Spots targets for artillery and Apaches from a distance.'}</p>`}</div>`;
+  } else $('sel').innerHTML = `<h3>${g.over ? (g.over === 'Draw' ? 'Time runs out: no winner' : `The ${g.over} win on day ${day(g)}`) : 'Pick a counter'}</h3><p style="color:var(--soft);margin-top:4px">${g.over ? 'Start a new game, or change the settings below.' : 'Click one of your counters to see where it can move and what it can hit. Two in a hex? Click again to switch.'}</p>`;
+  $('los').innerHTML = ['US', 'SS'].map(s => { const b = g.o['break' + s], p = g.lost[s] / g.total[s] * 100;
+    return `<div style="margin-bottom:8px"><b>${s}</b> lost ${g.men[s].toLocaleString('en')} men, ${p.toFixed(0)}% of strength. Breaks at ${b}%.<div class="bar"><i style="width:${Math.min(100, p)}%"></i><u style="left:${b}%"></u></div></div>`; }).join('');
+  $('log').innerHTML = g.log.slice(-14).reverse().map(l => `<li>Day ${1 + ((l.t - 1) >> 2)}: ${l.m}</li>`).join('');
+}
+const save = () => { undo.push(JSON.stringify({ ...g, T: 0 })); if (undo.length > 60) undo.shift(); };
+function pick(id) { sel = id; atk = 0; cargo = null; const u = g.units.find(x => x.id === id); say2('');
+  if (u && u.side === g.side) { const i = g.T[u.k].atk.findIndex((a, i) => g.units.some(t => t.side !== u.side && visible(t) && !check(g, u, i, t).why)); if (i > 0) atk = i; } }
+function shoot(u, t) {
+  let i = atk, c = check(g, u, i, t);
+  if (c.why) { const j = g.T[u.k].atk.findIndex((a, k) => !check(g, u, k, t).why); if (j < 0) return say2(c.why + '.'); atk = i = j; }
+  save(); const name = g.T[u.k].atk[i].name, to = t.h, r = fire(g, u, i, t);
+  boom.push({ a: r.from, b: to, hit: r.hit });
+  say2(r.lost ? 'The flight was shot down before it could fire.' : `${name}: ${r.hit ? 'hit' : 'missed'} (${Math.round(r.p * 100)}% chance).`);
+}
+$('map').onclick = e => {
+  if (timer) return;
+  const n = e.target.closest('[data-u]'), u = g.units.find(x => x.id === sel), mine = u && u.side === g.side && !g.over;
+  let h;
+  if (n) {
+    const c = g.units.find(x => x.id === +n.dataset.u); h = c.h;
+    if (mine && c.side !== u.side) { shoot(u, c); return draw(); }
+    if (mine && u.k === 'lift' && c !== u && !cargo && canLift(g, u, c)) { cargo = c.id; say2(`Picking up: ${g.T[c.k].name}. Choose a pale hex.`); return draw(); }
+    const m = mine && !cargo && c.h !== u.h ? reach(g, u) : null;
+    if (!cargo && !(m && e.shiftKey && m.has(h))) {
+      const st = g.units.filter(x => x.h === c.h && visible(x)), i = st.findIndex(x => x.id === sel);
+      pick(i >= 0 ? (st.length > 1 ? st[(i + 1) % st.length].id : null) : c.id); return draw();
+    }
+  } else { const p = e.target.closest('[data-h]'); if (!p) return; h = +p.dataset.h; }
+  if (mine && cargo) {
+    const c = g.units.find(x => x.id === cargo);
+    if (canDrop(g, u, c, h)) { save(); lift(g, u, c, h); say2('Troops landed. They can still fire this turn.'); } else say2("Can't land there.");
+    cargo = null;
+  } else if (mine && reach(g, u).has(h) && h !== u.h) { save(); const st = u.st; move(g, u, h); say2(u.st < st ? 'Took defensive fire while moving.' : ''); }
+  else { sel = null; say2(''); }
+  draw();
+};
+$('sel').onclick = e => { const b = e.target.closest('[data-a]'); if (b) { atk = +b.dataset.a; draw(); } };
+const clear = () => { sel = cargo = null; atk = 0; undo = []; };
+function stop() { clearInterval(timer); timer = 0; }
+$('end').onclick = () => { clear(); endTurn(g); if (g.side === 'SS' && !g.over && o.foe === 'ai') auto(g); say2(g.over ? '' : `Your move: ${g.side}.`); draw(); };
+$('auto').onclick = () => { clear(); auto(g); if (g.side === 'SS' && !g.over && o.foe === 'ai') auto(g); draw(); };
+$('watch').onclick = () => { if (timer) stop(); else { clear(); timer = setInterval(() => { auto(g); if (g.over) stop(); draw(); }, 650); } draw(); };
+$('undo').onclick = () => { g = { ...JSON.parse(undo.pop()), T: g.T }; cargo = null; say2('Undone. The same attack will roll the same result.'); draw(); };
+$('all').onclick = () => { showAll = !showAll; draw(); };
+const fresh = () => { stop(); clear(); g = newGame(tempo(), o); };
+$('new').onclick = () => { o.seed = (Math.random() * 1e9) | 0; fresh(); say2('New game. The SS arrive from the east.'); draw(); };
+
+const OPT = [
+  ['tempo', 'US artillery and sortie rate', [[.5, 'Half'], [1, 'Default'], [1.5, '1.5 times'], [2, 'Double'], [3, 'Triple']]],
+  ['ssDoc', 'SS tactic', [['assault', 'Attack constantly'], ['methodical', 'Mass, then attack'], ['infiltrate', 'Advance at dusk and night']]],
+  ['usDoc', 'US tactic when the computer plays', [['standoff', 'Stand off'], ['hold', 'Hold']]],
+  ['entry', 'SS counters arriving each turn', [[3, '3'], [5, '5'], [8, '8'], [10, '10 (default)'], [15, '15']]],
+  ['breakSS', 'SS break at', [15, 25, 35, 50, 70, 95].map(x => [x, x + '% losses'])],
+  ['breakUS', 'US break at', [30, 45, 60, 80, 95].map(x => [x, x + '% losses'])],
+  ['learn', 'SS adapt to US weapons', [[0, 'Never'], [6, 'Slowly'], [3, 'Default'], [1, 'Fast']]],
+  ['foe', 'When you play the US', [['ai', 'Computer plays the SS'], ['hot', 'Two players, one screen']]]];
+function forms() {
+  $('opts').innerHTML = OPT.map(([k, l, v]) => `<label for="o-${k}">${l}<select id="o-${k}">${v.map(([x, n]) => `<option value="${x}"${x === o[k] ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`).join('');
+  const f = (p, v, l) => `<input type="number" min="0" max="99" step="1" data-p="${p}" value="${v}" aria-label="${l}">`;
+  $('edit').innerHTML = Object.entries(T).map(([k, t]) => (t.atk.length ? t.atk : [null]).map((a, i) => `<tr>${i ? '<td><td><td><td><td>' : `<td><span class="tag ${t.side}"></span>${t.name}<td>${f(k + '.n', t.n, t.name + ' number')}<td>${f(k + '.mv', t.mv, t.name + ' move')}<td>${f(k + '.see', t.see, t.name + ' sight')}<td>${f(k + '.rate', t.rate, t.name + ' attacks per turn')}`}
+${a ? `<td>${a.name}<td>${KIND[a.kind]}<td>${f(`${k}.atk.${i}.r`, a.r, a.name + ' range')}${['s', 'a', 'g', 'h'].map(c => `<td>${a.v[c] === undefined ? '–' : f(`${k}.atk.${i}.v.${c}`, a.v[c], `${t.name} ${a.name} rating`)}`).join('')}` : '<td>None<td><td><td><td><td><td>'}</tr>`).join('')).join('');
+}
+$('opts').onchange = e => { const k = e.target.id.slice(2), v = OPT.find(x => x[0] === k)[2][e.target.selectedIndex][0]; o[k] = v;
+  if (k === 'foe') return;
+  if (['tempo'].includes(k)) say2('Applies from the next new game.'); else { g.o[k] = v; draw(); } };
+$('edit').onchange = e => { const p = e.target.dataset.p.split('.'), last = p.pop(); let x = T; for (const q of p) x = x[q];
+  const v = Math.round(+e.target.value), cap = p.includes('v') ? 10 : last === 'n' ? 90 : last === 'rate' ? 20 : 25;
+  x[last] = Math.max(0, Math.min(cap, v || 0)); e.target.value = x[last]; };
+$('reset').onclick = () => { T = clone(TYPES); forms(); };
+$('run').onclick = async () => {
+  $('run').disabled = true; const out = [], n = 40, t = tempo(), opt = { ...o };
+  for (const d of ['standoff', 'hold']) {
+    const r = { d, US: 0, SS: 0, Draw: 0, days: 0, mu: 0, ms: 0, by: {} };
+    for (let i = 0; i < n; i++) {
+      const x = playOut(t, { ...opt, usDoc: d, seed: 1000 + i });
+      r[x.over]++; r.days += x.turn / 4 / n; r.mu += x.men.US / n; r.ms += x.men.SS / n;
+      for (const k in x.by) if (k.startsWith('SS|')) r.by[k.slice(3)] = (r.by[k.slice(3)] || 0) + x.by[k] / n;
+      $('prog').textContent = `${d === 'hold' ? 'Hold' : 'Stand off'}: ${i + 1} of ${n}`; await new Promise(f => setTimeout(f));
+    }
+    out.push(r);
+  }
+  const top = Math.max(1, ...out.flatMap(r => Object.values(r.by))), f = x => Math.round(x).toLocaleString('en');
+  $('res').innerHTML = out.map(r => `<div><h3>${r.d === 'hold' ? 'Hold' : 'Stand off'}</h3><div class="big">US win ${r.US} of ${n}</div><p>${r.Draw ? r.Draw + ' drawn. ' : ''}Average game ${r.days.toFixed(1)} days, ${f(r.mu)} US and ${f(r.ms)} SS casualties in this sector.</p><p style="margin-top:12px;color:var(--soft)">SS casualties by weapon</p><dl>${Object.entries(r.by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div><dt><span>${k}</span><span>${f(v)}</span></dt><dd style="width:${v / top * 100}%"></dd></div>`).join('')}</dl></div>`).join('');
+  $('prog').textContent = ''; $('run').disabled = false;
+};
+function start(d) {
+  d = d || {}; T = d.T || clone(TYPES); o = d.o || { ...OPTS, tempo: 1, foe: 'ai' }; forms();
+  if (d.g) g = d.g; else { fresh(); for (let i = 0; i < 10; i++) auto(g); say2('This game is already under way. Pick a blue counter, or start a new game.'); const u = g.units.find(x => x.k === 'm155') || g.units.find(x => x.side === 'US'); if (u) { const m = $('msg').textContent; pick(u.id); say2(m); } }
+  draw();
+}
+window.claude?.hot?.snapshot?.(() => ({ T, o, g }));
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
+}
+</script></body></html>
