@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Carpathian standoff</title>
-<meta name="claude:search" content="A hex-and-counter wargame set in a Carpathian mountain pass in 1944: a small modern US force against a huge Waffen-SS one. Move counters, fire artillery, fly Apache sorties and airlift troops, by hand or against the computer. Edit every counter's range, fire rate and hit ratings, and run batches of games to compare tactics. Green topographic map with blue and grey counters. Also called a tabletop board wargame or battle simulator.">
+<meta name="claude:search" content="A hex-and-counter wargame set in a Carpathian mountain pass in 1944: a small modern US force against a huge Waffen-SS one. Each turn has scouting, artillery, air, manoeuvre and consolidation phases, played by hand or by the computer. Edit or import every counter's numbers, accuracy and ratings, and run batches of games to compare tactics. Green topographic map with blue and grey counters. Also called a tabletop board wargame or battle simulator.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#1d2a22;--deep:#142019;--ink:#f3f0e2;--soft:#c3cdb9;--line:#46594b;--us:#2c66a5;--ss:#55564f;--hot:#ff6a3d;--paper:#e9e4c9}
@@ -32,14 +32,19 @@ section{background:var(--deep)}section+section{background:var(--bg)}.in{max-widt
 .big{font:700 46px/1 "Barlow Condensed",sans-serif}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:900px;font-size:15px}th{text-align:left;font-weight:600;color:var(--soft);padding:6px}td{padding:4px 6px;border-top:1px solid var(--line)}td input{width:62px;padding:0 6px;min-height:38px}
 .tag{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:8px;background:var(--ss)}.tag.US{background:var(--us)}
+ol.ph{display:flex;gap:4px;list-style:none;margin:0;padding:0}ol.ph li{flex:1;background:#2c3d32;color:var(--soft);padding:8px 10px;border-radius:4px;font-size:15px;text-align:center}ol.ph li[aria-current]{background:var(--paper);color:#1d2a22;font-weight:600}ol.ph li.off{opacity:.45}
+textarea{width:100%;height:230px;background:#0f1913;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:12px;font:14px/1.5 ui-monospace,Menlo,monospace;white-space:pre;overflow:auto}
+#edit td input{width:56px}.chk{min-width:0}.chk td,.chk th{vertical-align:top;padding:10px 12px 10px 0}.chk td:first-child{font-weight:600}a{color:#ffb99f}
+input[type=file]{padding:9px 12px;max-width:100%}
+@media(max-width:700px){ol.ph{flex-wrap:wrap}ol.ph li{flex:1 1 30%}.chk thead{display:none}.chk tr{display:grid;border-top:1px solid var(--line);padding:10px 0}.chk td{border:0;padding:2px 0}}
 .hx{cursor:pointer}.cn{cursor:pointer}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){.boom{animation:b .7s ease-out forwards}@keyframes b{from{opacity:1}to{opacity:0}}}
 </style></head><body>
-<header><div><h1>Carpathian standoff</h1><p>One pass, one eighth of the battle, July 1944. Kill from range, then fall back before they reach you.</p></div>
+<header><div><h1>Carpathian standoff</h1><p>One US brigade against a third of the SS, July 1944. Find them, hit them from range, then fall back.</p></div>
 <div class="now" aria-live="polite"><div>Time<b id="when"></b></div><div>To act<b id="who"></b></div><div>SS off map<b id="pool"></b></div></div></header>
-<main><div style="display:grid;gap:12px"><div class="map"><svg id="map" role="group" aria-label="Hex map of the pass"></svg></div>
-<div class="row"><button class="go" id="end">End US turn</button><button id="auto">Computer plays this turn</button><button id="watch">Watch both sides</button><button id="undo">Undo</button><button id="new">New game</button>
+<main><div style="display:grid;gap:12px"><ol class="ph" id="ph" aria-label="Phases of the turn"></ol><div class="map"><svg id="map" role="group" aria-label="Hex map of the pass"></svg></div>
+<div class="row"><button class="go" id="next">Next phase</button><button id="end">End US turn</button><button id="autop">Computer plays this phase</button><button id="auto">Computer finishes this turn</button><button id="watch">Watch both sides</button><button id="undo">Undo</button><button id="new">New game</button>
 <button id="all" aria-pressed="false">Show hidden units</button></div></div>
 <aside><div id="sel"></div><p id="msg" aria-live="polite"></p>
 <div class="los" id="los"></div><ul id="log" aria-label="Battle log"></ul></aside></main>
@@ -48,13 +53,26 @@ section{background:var(--deep)}section+section{background:var(--bg)}.in{max-widt
 <p>The computer plays both sides with the settings below. “Stand off” fires, then moves or airlifts troops away from contact. “Hold” keeps everyone in their dug-in positions.</p>
 <div class="opts" id="opts"></div>
 <div class="row"><button class="go" id="run">Run 40 games of each US tactic</button><span id="prog" aria-live="polite"></span></div><div class="res" id="res"></div></div></section>
-<section><div class="in"><h2>Edit the counters</h2>
-<p>These are invented game ratings, not real performance data. Ranges are in hexes. Hit ratings are out of 10, before cover, digging in, darkness and losses. A dash means the weapon can't attack that target. “Per turn” is fire missions, sorties or airlifts in a six-hour turn, shared by all of a counter's weapons. Changes apply to new games and test runs.</p>
-<div class="scroll"><table><thead><tr><th>Counter<th>Number<th>Move<th>Sight<th>Per turn<th>Attack<th>Type<th>Range<th>Troops<th>Armour<th>Guns<th>Aircraft</tr></thead><tbody id="edit"></tbody></table></div>
-<div class="row"><button id="reset">Restore default ratings</button></div>
-<h3>How a turn works</h3>
-<p>Each side can move and fire its counters in any order. Up to two friendly counters fit in a hex. Moving next to an enemy ends the move, and entering a weapon's range draws defensive fire. You can only hit what your side can see. Artillery that fires is exposed to counter-battery fire through the enemy's next turn, and moving it halves the fire missions it has left.</p>
-<p>Apaches fly from their counter's hex, attack from the safest known spot within weapon range, then return. Flak in reach shoots back. Weapons and fuel never run out, but lost troops and crews are gone. A side is beaten when its losses reach its breaking point.</p></div></section>
+<section><div class="in"><h2>Replace the data</h2>
+<p>Pick a starting force, then change any number in the table, or edit the CSV and load it back. Changes apply to new games and test runs, and this browser remembers them.</p>
+<div class="row"><label for="preset">Starting force</label><select id="preset"></select></div>
+<div class="scroll"><table style="min-width:1420px"><thead><tr><th>Counter<th>Number<th>Strength<th>Men per step<th>Move<th>Sight<th>Scans<th>Per turn<th>Attack<th>Type<th>Range<th>Shots<th>Accuracy %<th>Full effect<th>Troops<th>Armour<th>Guns<th>Aircraft</tr></thead><tbody id="edit"></tbody></table></div>
+<p>Shots landing are shots times accuracy. When they equal “full effect”, the hit rating (out of 10) applies as written; fewer landing means a lower chance. So a side with poor accuracy has to fire more for each hit. Cover, digging in, darkness and losses all reduce the chance too.</p>
+<h3>Import and export</h3>
+<p>This is the whole data set, one row per weapon. Copy it into a spreadsheet, change it, and paste it back here. You can add counters by adding rows with a new id.</p>
+<textarea id="csv" spellcheck="false" aria-label="Counter data as CSV"></textarea>
+<div class="row"><button class="go" id="load">Load this data</button><button id="copy">Copy</button><label for="file">Open a CSV file</label><input type="file" id="file" accept=".csv,.tsv,.txt"></div><p id="csvmsg" aria-live="polite" style="color:#ffd9c7"></p></div></section>
+<section><div class="in"><h2>Is the force right?</h2>
+<p>The post's numbers against public sources, and what the default data does about it. Ranges, ratings, accuracy and rates are invented game values, so none of those are sourced.</p>
+<table class="chk"><thead><tr><th>In the post<th>What sources say<th>In this game (one third)</tr></thead><tbody id="chk"></tbody></table></div></section>
+<section><div class="in"><h2>How a turn works</h2>
+<p><b>Reconnaissance.</b> Drones, SEALs and cavalry can move and scan. A scan spots everything in and next to one hex for the rest of the turn.</p>
+<p><b>Artillery.</b> Fire missions hit spotted targets. Guns that fire give themselves away, so counter-battery fire can hit them through the enemy's next turn.</p>
+<p><b>Air.</b> Apaches attack from the safest known spot within weapon range, then return. Flak in reach shoots back, including flak you haven't spotted.</p>
+<p><b>Manoeuvre.</b> Everything can move, airlifts fly, and ground weapons fire. Moving next to an enemy ends the move, and entering a weapon's range draws defensive fire. Guns that move get half their fire missions next turn. Up to two friendly counters fit in a hex.</p>
+<p><b>Consolidation.</b> Counters with an attack left and no enemy beside them can dig in. US counters start dug in, and moving gives that up.</p>
+<p>Weapons and fuel never run out, but lost troops and crews are gone. A side is beaten when its losses reach its breaking point.</p></div></section>
+<script src="data.js"></script>
 <script src="engine.js"></script>
 <script>
 {
@@ -72,8 +90,8 @@ const ICON = {
   heli: '<path d="M-13-8h24v1.600h-24zM-2-7h2v3h-2zM-9 0c0-5 12-6 14-1l9-2v3L5 3C1 6-9 5-9 0zM-8 7H5v1.500H-8z"/>',
   drone: '<path d="M-9-6 9 5M9-6-9 5" stroke="#fff" stroke-width="2"/><circle cx="0" cy="0" r="3.500"/><circle cx="-9" cy="-6" r="3.500"/><circle cx="9" cy="-6" r="3.500"/><circle cx="-9" cy="6" r="3.500"/><circle cx="9" cy="6" r="3.500"/>' };
 
-let T, o, g, sel = null, atk = 0, cargo = null, undo = [], showAll = false, boom = [], timer = 0;
-const tempo = () => { const t = clone(T); for (const k of ['m155', 'm105', 'apache']) t[k].rate = Math.max(1, Math.round(t[k].rate * o.tempo)); return t; };
+let T, o, g, sel = null, atk = 0, cargo = null, undo = [], scanning = false, showAll = false, boom = [], timer = 0;
+const tempo = () => { const t = clone(T); for (const x of Object.values(t)) if (x.side === 'US' && x.atk.some(a => a.kind === 'indirect' || a.kind === 'air')) x.rate = Math.round(x.rate * o.tempo); return t; };
 const human = () => g.side;
 const visible = u => showAll || !!timer || !!g.over || u.side === g.side || seen(g, u);
 const say2 = m => $('msg').textContent = m;
@@ -102,7 +120,8 @@ function draw() {
   if (cargo) drop = g.units.find(x => x.id === cargo);
   for (let h = 0; h < N; h++) {
     let f = 'transparent', op = 1;
-    if (drop ? canDrop(g, u, drop, h) : m.has(h) && h !== u.h) { f = '#fffbe0'; op = .42; }
+    if (scanning && mine) { if (canScan(g, u, h)) { f = '#9fd6ff'; op = .45; } }
+    else if (drop ? canDrop(g, u, drop, h) : m.has(h) && h !== u.h) { f = '#fffbe0'; op = .42; }
     s += `<polygon class="hx" data-h="${h}" points="${poly(h, RT - 1)}" fill="${f}" opacity="${op}"/>`;
   }
   if (u && a) {                                               // outline of the selected weapon's reach
@@ -123,10 +142,10 @@ function draw() {
     const x = X(c.h) + (two ? i * 13 - 7 : 0), y = Y(c.h) + (two ? i * 13 - 7 : 0), on = c.id === sel, us = c.side === 'US';
     let p = '';
     if (mine && a && c.side !== u.side) { const k = check(g, u, atk, c); if (!k.why) p = Math.round(k.p * 100) + '%'; }
-    const spent = c.side === human() && c.shots < 1 && c.mp < 1;
-    s += `<g class="cn" data-u="${c.id}" transform="translate(${x} ${y})" opacity="${spent ? .72 : 1}"><title>${t.name}, strength ${c.st} of ${t.steps}</title>
+    const spent = c.side === human() && g.ph > 0 && c.shots < 1 && c.mp < 1;
+    s += `<g class="cn" data-u="${c.id}" transform="translate(${x} ${y})" opacity="${spent ? .72 : 1}"><title>${esc(t.name)}, strength ${c.st} of ${t.steps}</title>
 <rect x="-17" y="-16" width="36" height="36" rx="4" fill="#0b120d" opacity=".5"/><rect x="-18" y="-18" width="36" height="36" rx="4" fill="${us ? '#2c66a5' : '#55564f'}" stroke="${on ? '#fff' : p ? '#ff6a3d' : us ? '#8fb9e4' : '#a5a698'}" stroke-width="${on || p ? 3 : 1.2}"/>
-<g fill="#fff" transform="translate(0 -2) scale(.95)">${ICON[t.icon]}</g>${c.k === 'tiger' ? '<circle cx="12" cy="-12" r="3" fill="#ffd23f"/>' : ''}
+<g fill="#fff" transform="translate(0 -2) scale(.95)">${ICON[t.icon]}</g>${c.dug ? '<path d="M-18 20h36" stroke="#ffd23f" stroke-width="3"/>' : ''}${c.k === 'tiger' ? '<circle cx="12" cy="-12" r="3" fill="#ffd23f"/>' : ''}
 ${[...Array(t.steps).keys()].map(j => `<rect x="${-15 + j * 30 / t.steps}" y="12" width="${30 / t.steps - 1.500}" height="3.500" fill="${j < c.st ? '#fff' : '#0004'}"/>`).join('')}
 ${p ? `<rect x="-17" y="-30" width="34" height="15" rx="3" fill="#ff6a3d"/><text y="-18" text-anchor="middle" font-family="Barlow,sans-serif" font-size="13" font-weight="600" fill="#24100a">${p}</text>` : ''}</g>`;
   }
@@ -140,20 +159,23 @@ function side(u, mine) {
   $('when').textContent = `Day ${day(g)}, ${PHASES[(g.turn - 1) % 4].toLowerCase()}`;
   $('who').textContent = g.over ? 'Game over' : g.side;
   $('pool').textContent = Object.values(g.pool).reduce((a, b) => a + b, 0) + ' counters';
+  $('ph').innerHTML = STEPS.map((n, i) => `<li${i === g.ph && !g.over ? ' aria-current="step"' : i < g.ph ? ' class="off"' : ''}>${n}</li>`).join('');
+  $('next').textContent = g.ph === 4 ? `End ${g.side} turn` : 'Next phase'; $('end').hidden = g.ph === 4;
+  $('next').disabled = $('autop').disabled = !!g.over || !!timer;
   $('end').textContent = `End ${g.side} turn`; $('watch').textContent = timer ? 'Pause' : 'Watch both sides';
   $('end').disabled = $('auto').disabled = !!g.over || !!timer; $('undo').disabled = !undo.length || !!timer; $('watch').disabled = !!g.over;
   $('all').setAttribute('aria-pressed', showAll);
   if (u && visible(u)) {
     const t = g.T[u.k];
-    $('sel').innerHTML = `<h3>${t.name}</h3><p style="color:var(--soft);margin:4px 0 10px">Strength ${u.st} of ${t.steps}. ${u.side === g.side ? `${+u.mp.toFixed(1)} of ${t.mv} moves and ${u.shots} of ${t.rate} ${t.radius ? (t.atk.length ? 'sorties' : 'lifts') : 'attacks'} left.` : `Moves ${t.mv}, ${t.rate} attacks a turn.`} In ${TERRAIN[u.h] === 'open' ? 'open ground' : TERRAIN[u.h] === 'road' ? 'the open, on the road' : 'a ' + TERRAIN[u.h] + ' hex'}.</p>
-<div class="atk">${t.atk.map((a, i) => `<button data-a="${i}" aria-pressed="${i === atk}">${a.name}<small>${KIND[a.kind]}, range ${a.r}${a.kind === 'air' ? ` from up to ${t.radius} hexes out` : ''}</small></button>`).join('') || `<p>${u.k === 'lift' ? 'Click a friendly ground counter to pick it up, then a pale hex to drop it.' : 'No weapons. Spots targets for artillery and Apaches from a distance.'}</p>`}</div>`;
-  } else $('sel').innerHTML = `<h3>${g.over ? (g.over === 'Draw' ? 'Time runs out: no winner' : `The ${g.over} win on day ${day(g)}`) : 'Pick a counter'}</h3><p style="color:var(--soft);margin-top:4px">${g.over ? 'Start a new game, or change the settings below.' : 'Click one of your counters to see where it can move and what it can hit. Two in a hex? Click again to switch.'}</p>`;
+    $('sel').innerHTML = `<h3>${esc(t.name)}</h3><p style="color:var(--soft);margin:4px 0 10px">Strength ${u.st} of ${t.steps}. ${u.side === g.side ? `${+u.mp.toFixed(1)} of ${t.mv} moves and ${u.shots} of ${t.rate} ${t.radius ? (t.atk.length ? 'sorties' : 'lifts') : 'attacks'} left.${u.dug ? ' Dug in.' : ''}${u.limber ? ' Moved, so half its fire missions next turn.' : ''}` : `Moves ${t.mv}, ${t.rate} attacks a turn.`} In ${TERRAIN[u.h] === 'open' ? 'open ground' : TERRAIN[u.h] === 'road' ? 'the open, on the road' : 'a ' + TERRAIN[u.h] + ' hex'}.</p>
+<div class="atk">${t.atk.map((a, i) => `<button data-a="${i}" aria-pressed="${i === atk}">${esc(a.name)}<small>${KIND[a.kind]}, range ${a.r}${a.kind === 'air' ? ` from up to ${t.radius} hexes out` : ''}${a.rds ? `. ${a.rds} shots, ${a.acc}% accurate` : ''}</small></button>`).join('') || `<p>${t.go === 'air' ? 'In the manoeuvre phase, click a friendly ground counter to pick it up, then a pale hex to drop it.' : 'No weapons. Spots targets for artillery and Apaches from a distance.'}</p>`}${mine && g.ph === 0 && u.scans > 0 ? `<button id="scan" aria-pressed="${scanning}">Scan an area<small>${u.scans} left. Choose a blue hex.</small></button>` : ''}${mine && canDig(g, u) ? '<button id="dig">Dig in<small>Uses its remaining attacks</small></button>' : ''}</div>`;
+  } else $('sel').innerHTML = `<h3>${g.over ? (g.over === 'Draw' ? 'Time runs out: no winner' : `The ${g.over} win on day ${day(g)}`) : 'Pick a counter'}</h3><p style="color:var(--soft);margin-top:4px">${g.over ? 'Start a new game, or change the settings below.' : 'Click one of your counters to see where it can move and what it can hit. Two in a hex? Click again to switch. A yellow line means dug in.'}</p>`;
   $('los').innerHTML = ['US', 'SS'].map(s => { const b = g.o['break' + s], p = g.lost[s] / g.total[s] * 100;
     return `<div style="margin-bottom:8px"><b>${s}</b> lost ${g.men[s].toLocaleString('en')} men, ${p.toFixed(0)}% of strength. Breaks at ${b}%.<div class="bar"><i style="width:${Math.min(100, p)}%"></i><u style="left:${b}%"></u></div></div>`; }).join('');
-  $('log').innerHTML = g.log.slice(-14).reverse().map(l => `<li>Day ${1 + ((l.t - 1) >> 2)}: ${l.m}</li>`).join('');
+  $('log').innerHTML = g.log.slice(-14).reverse().map(l => `<li>Day ${1 + ((l.t - 1) >> 2)}: ${esc(l.m)}</li>`).join('');
 }
 const save = () => { undo.push(JSON.stringify({ ...g, T: 0 })); if (undo.length > 60) undo.shift(); };
-function pick(id) { sel = id; atk = 0; cargo = null; const u = g.units.find(x => x.id === id); say2('');
+function pick(id) { scanning = false; sel = id; atk = 0; cargo = null; const u = g.units.find(x => x.id === id); say2('');
   if (u && u.side === g.side) { const i = g.T[u.k].atk.findIndex((a, i) => g.units.some(t => t.side !== u.side && visible(t) && !check(g, u, i, t).why)); if (i > 0) atk = i; } }
 function shoot(u, t) {
   let i = atk, c = check(g, u, i, t);
@@ -166,10 +188,15 @@ $('map').onclick = e => {
   if (timer) return;
   const n = e.target.closest('[data-u]'), u = g.units.find(x => x.id === sel), mine = u && u.side === g.side && !g.over;
   let h;
+  if (scanning && mine) {
+    const el = n ? g.units.find(x => x.id === +n.dataset.u) : e.target.closest('[data-h]'), k = n ? el.h : el ? +el.dataset.h : -1;
+    if (k >= 0 && canScan(g, u, k)) { save(); const f = scan(g, u, k); say2(f ? `Scan found ${f} hidden ${f === 1 ? 'counter' : 'counters'}.` : 'Nothing new there.'); if (!u.scans) scanning = false; } else { scanning = false; say2('Out of scanning range.'); }
+    return draw();
+  }
   if (n) {
     const c = g.units.find(x => x.id === +n.dataset.u); h = c.h;
     if (mine && c.side !== u.side) { shoot(u, c); return draw(); }
-    if (mine && u.k === 'lift' && c !== u && !cargo && canLift(g, u, c)) { cargo = c.id; say2(`Picking up: ${g.T[c.k].name}. Choose a pale hex.`); return draw(); }
+    if (mine && c !== u && !cargo && canLift(g, u, c)) { cargo = c.id; say2(`Picking up: ${g.T[c.k].name}. Choose a pale hex.`); return draw(); }
     const m = mine && !cargo && c.h !== u.h ? reach(g, u) : null;
     if (!cargo && !(m && e.shiftKey && m.has(h))) {
       const st = g.units.filter(x => x.h === c.h && visible(x)), i = st.findIndex(x => x.id === sel);
@@ -184,11 +211,17 @@ $('map').onclick = e => {
   else { sel = null; say2(''); }
   draw();
 };
-$('sel').onclick = e => { const b = e.target.closest('[data-a]'); if (b) { atk = +b.dataset.a; draw(); } };
-const clear = () => { sel = cargo = null; atk = 0; undo = []; };
+$('sel').onclick = e => { const x = e.target.closest('#scan,#dig'), w = g.units.find(q => q.id === sel);
+  if (x?.id === 'scan') { scanning = !scanning; return draw(); }
+  if (x?.id === 'dig') { save(); dig(g, w); say2('Dug in.'); return draw(); }
+  const b = e.target.closest('[data-a]'); if (b) { atk = +b.dataset.a; draw(); } };
+const clear = () => { scanning = false; sel = cargo = null; atk = 0; undo = []; };
 function stop() { clearInterval(timer); timer = 0; }
-$('end').onclick = () => { clear(); endTurn(g); if (g.side === 'SS' && !g.over && o.foe === 'ai') auto(g); say2(g.over ? '' : `Your move: ${g.side}.`); draw(); };
-$('auto').onclick = () => { clear(); auto(g); if (g.side === 'SS' && !g.over && o.foe === 'ai') auto(g); draw(); };
+const reply = was => { if (was === 'US' && g.side === 'SS' && !g.over && o.foe === 'ai') auto(g); if (!g.over) say2(`${g.side}: ${STEPS[g.ph].toLowerCase()} phase.`); else say2(''); draw(); };
+$('next').onclick = () => { const w = g.side; if (g.ph === 4) clear(); else { save(); scanning = false; cargo = null; } nextPhase(g); reply(w); };
+$('end').onclick = () => { const w = g.side; clear(); endTurn(g); reply(w); };
+$('autop').onclick = () => { const w = g.side; clear(); autoPhase(g); reply(w); };
+$('auto').onclick = () => { const w = g.side; clear(); auto(g); reply(w); };
 $('watch').onclick = () => { if (timer) stop(); else { clear(); timer = setInterval(() => { auto(g); if (g.over) stop(); draw(); }, 650); } draw(); };
 $('undo').onclick = () => { g = { ...JSON.parse(undo.pop()), T: g.T }; cargo = null; say2('Undone. The same attack will roll the same result.'); draw(); };
 $('all').onclick = () => { showAll = !showAll; draw(); };
@@ -199,46 +232,85 @@ const OPT = [
   ['tempo', 'US artillery and sortie rate', [[.5, 'Half'], [1, 'Default'], [1.5, '1.5 times'], [2, 'Double'], [3, 'Triple']]],
   ['ssDoc', 'SS tactic', [['assault', 'Attack constantly'], ['methodical', 'Mass, then attack'], ['infiltrate', 'Advance at dusk and night']]],
   ['usDoc', 'US tactic when the computer plays', [['standoff', 'Stand off'], ['hold', 'Hold']]],
-  ['entry', 'SS counters arriving each turn', [[3, '3'], [5, '5'], [8, '8'], [10, '10 (default)'], [15, '15']]],
+  ['entry', 'SS counters arriving each turn', [[5, '5'], [8, '8'], [10, '10'], [15, '15 (default)'], [25, '25']]],
   ['breakSS', 'SS break at', [15, 25, 35, 50, 70, 95].map(x => [x, x + '% losses'])],
   ['breakUS', 'US break at', [30, 45, 60, 80, 95].map(x => [x, x + '% losses'])],
   ['learn', 'SS adapt to US weapons', [[0, 'Never'], [6, 'Slowly'], [3, 'Default'], [1, 'Fast']]],
   ['foe', 'When you play the US', [['ai', 'Computer plays the SS'], ['hot', 'Two players, one screen']]]];
+const SRC = {
+  camb: ['Cambridge University Press', 'https://cambridge.org/core/books/war-genocide-and-cultural-memory/fall-and-obliteration/23B9C5CBF1D085537FCDC31390E2C7EF'],
+  gs: ['GlobalSecurity', 'https://www.globalsecurity.org/military/world/europe/de-waffen-ss.htm'],
+  orbat: ['Wikipedia, SS panzer divisions', 'https://en.wikipedia.org/wiki/SS_Panzer_Division_order_of_battle'],
+  hj: ['Wikipedia, 12th SS', 'https://en.wikipedia.org/wiki/12th_SS_Panzer_Division_Hitlerjugend'],
+  tig: ['Wikipedia, heavy tank battalions', 'https://en.wikipedia.org/wiki/German_heavy_tank_battalion'],
+  bct: ['Wikipedia, brigade combat team', 'https://en.wikipedia.org/wiki/Brigade_combat_team'],
+  fm: ['FM 3-96 (2021), reposted', 'https://army.ca/forums/goto/post?id=1674264'],
+  cab: ['Wikipedia, combat aviation brigade', 'https://en.wikipedia.org/wiki/Combat_Aviation_Brigade'],
+  st6: ['Wikipedia, SEAL Team Six', 'https://en.wikipedia.org/wiki/SEAL_Team_Six'], hist: ['History.com', 'https://www.history.com/articles/the-birth-of-seal-team-six'] };
+const CHECK = [
+  ['594,000 SS troops', 'That is about the whole Waffen-SS in mid-1944 (594,443), including concentration camp staff. Another source counts 368,700 in June 1944, probably field troops.', ['camb', 'gs'], 'Two starting forces to choose from. Only fighting units are counters: about 75,000 men in the “as posted” force. Staff, supply and training troops are off the map.'],
+  ['7 panzer divisions', 'Right: the SS had seven. In July 1944 most were fighting in Normandy, not Romania. The average was about 19,000 men, and only two reached full strength.', ['orbat'], 'A third of seven divisions, with their reconnaissance battalions.'],
+  ['Hundreds of tanks', 'On paper, about 62 Panthers and 62 Panzer IVs each, so 868. Many divisions had far fewer.', ['orbat'], '198 tanks, assuming about 600 in all.'],
+  ['Tigers', 'Tigers were in three separate SS battalions of up to 45 each, so 135 at most.', ['tig'], '48 tanks.'],
+  ['Heavy artillery', 'One panzer division listed 12 Wespe, 6 Hummel, 18 light and 12 heavy howitzers and 4 long guns: 52 in all.', ['hj'], '624 howitzers as posted, assuming 48 for each other division. That assumption is mine.'],
+  ['88mm guns', 'I found no reliable count for each division.', [], '32 guns, an estimate.'],
+  ['3 infantry brigades', 'About 4,400 soldiers each, so 13,200 of the 20,000. Each has nine rifle companies and three weapons companies.', ['bct', 'fm'], 'One brigade: 9 rifle companies and 12 weapons platoons.'],
+  ['105mm and 155mm artillery', 'Each brigade has 12 105mm and 6 155mm howitzers, so 54 in all.', ['fm'], '12 and 6. The first version had too many 155s for its scale.'],
+  ['24 Apaches', 'Right: exactly one attack battalion.', ['cab'], '8 Apaches in four pairs.'],
+  ['Black Hawks and Chinooks', 'A typical brigade has 30 assault Black Hawks and 12 Chinooks.', ['cab'], 'Two lift counters, about 14 aircraft.'],
+  ['SEAL Team Six, full strength', 'About 1,800 authorised posts, but only around 300 operators.', ['st6', 'hist'], 'Three troops, about 100 operators.'],
+  ['Javelins, TOWs and drones', 'All standard for these brigades. I found no reliable launcher count.', ['fm'], 'Carried by rifle, weapons and cavalry counters.']];
+$('chk').innerHTML = CHECK.map(([a, b, l, c]) => `<tr><td>${a}<td>${b} ${l.map(k => `<a href="${SRC[k][1]}">${SRC[k][0]}</a>`).join(', ')}<td>${c}</tr>`).join('');
+const esc = x => String(x).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const guns = side => Object.values(T).filter(t => t.side === side).flatMap(t => t.atk.filter(a => a.kind === 'indirect' || a.kind === 'counter'));
+$('preset').innerHTML = '<option value="">Your own data</option>' + Object.entries(PRESETS).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('');
 function forms() {
-  $('opts').innerHTML = OPT.map(([k, l, v]) => `<label for="o-${k}">${l}<select id="o-${k}">${v.map(([x, n]) => `<option value="${x}"${x === o[k] ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`).join('');
-  const f = (p, v, l) => `<input type="number" min="0" max="99" step="1" data-p="${p}" value="${v}" aria-label="${l}">`;
-  $('edit').innerHTML = Object.entries(T).map(([k, t]) => (t.atk.length ? t.atk : [null]).map((a, i) => `<tr>${i ? '<td><td><td><td><td>' : `<td><span class="tag ${t.side}"></span>${t.name}<td>${f(k + '.n', t.n, t.name + ' number')}<td>${f(k + '.mv', t.mv, t.name + ' move')}<td>${f(k + '.see', t.see, t.name + ' sight')}<td>${f(k + '.rate', t.rate, t.name + ' attacks per turn')}`}
-${a ? `<td>${a.name}<td>${KIND[a.kind]}<td>${f(`${k}.atk.${i}.r`, a.r, a.name + ' range')}${['s', 'a', 'g', 'h'].map(c => `<td>${a.v[c] === undefined ? '–' : f(`${k}.atk.${i}.v.${c}`, a.v[c], `${t.name} ${a.name} rating`)}`).join('')}` : '<td>None<td><td><td><td><td><td>'}</tr>`).join('')).join('');
+  $('opts').innerHTML = OPT.map(([k, l, v]) => `<label for="o-${k}">${l}<select id="o-${k}">${v.map(([x, n]) => `<option value="${x}"${x === o[k] ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`).join('')
+    + ['US', 'SS'].map(s => `<label for="acc-${s}">${s} artillery accuracy, %<input type="number" min="1" max="100" id="acc-${s}" value="${guns(s)[0]?.acc ?? ''}"></label>`).join('');
+  const f = (p, v, l) => `<input type="number" min="0" step="any" data-p="${p}" value="${v}" aria-label="${esc(l)}">`;
+  $('edit').innerHTML = Object.entries(T).map(([k, t]) => (t.atk.length ? t.atk : [null]).map((a, i) => `<tr>${i ? '<td>'.repeat(8) : `<td class="name"><span class="tag ${t.side}"></span>${esc(t.name)}` + [['n', 'number'], ['steps', 'strength'], ['men', 'men per step'], ['mv', 'move'], ['see', 'sight'], ['scan', 'scans'], ['rate', 'attacks per turn']].map(([q, l]) => '<td>' + f(k + '.' + q, t[q], t.name + ' ' + l)).join('')}
+${a ? `<td>${esc(a.name)}<td>${KIND[a.kind]}<td>${f(`${k}.atk.${i}.r`, a.r, a.name + ' range')}${['rds', 'acc', 'need'].map((q, j) => `<td>${a[q] === undefined ? '–' : f(`${k}.atk.${i}.${q}`, a[q], a.name + [' shots', ' accuracy', ' full effect'][j])}`).join('')}${['s', 'a', 'g', 'h'].map(c => `<td>${a.v[c] === undefined ? '–' : f(`${k}.atk.${i}.v.${c}`, a.v[c], `${t.name} ${a.name} rating`)}`).join('')}` : '<td>None' + '<td>'.repeat(9)}</tr>`).join('')).join('');
+  $('csv').value = toCSV(T); const hit = Object.entries(PRESETS).find(([, v]) => toCSV(fromCSV(v[1])) === $('csv').value); $('preset').value = hit ? hit[0] : '';
 }
-$('opts').onchange = e => { const k = e.target.id.slice(2), v = OPT.find(x => x[0] === k)[2][e.target.selectedIndex][0]; o[k] = v;
+/* Every edit goes through the CSV reader, so the table, the box and files share one set of checks. */
+function setData(csv, msg) {
+  try { T = fromCSV(csv); } catch (e) { $('csvmsg').textContent = e.message + '. Nothing was changed.'; return false; }
+  forms(); $('csvmsg').textContent = msg; try { localStorage.setItem('standoff-data', toCSV(T)); } catch {} return true;
+}
+$('preset').onchange = e => { if (e.target.value) setData(PRESETS[e.target.value][1], 'Loaded. Start a new game to use it.'); };
+$('load').onclick = () => setData($('csv').value, 'Loaded. Start a new game to use it.');
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('csv').value); $('csvmsg').textContent = 'Copied.'; } catch { $('csv').select(); $('csvmsg').textContent = 'Select all is done. Press Ctrl or Cmd and C to copy.'; } };
+$('file').onchange = async e => { const x = e.target.files[0]; if (x) setData(await x.text(), `Loaded ${x.name}. Start a new game to use it.`); e.target.value = ''; };
+$('opts').onchange = e => { if (e.target.id.startsWith('acc-')) { const v = Math.max(1, Math.min(100, +e.target.value || 1)); guns(e.target.id.slice(4)).forEach(a => a.acc = v); setData(toCSV(T), ''); return say2('Applies from the next new game.'); }
+  const k = e.target.id.slice(2), v = OPT.find(x => x[0] === k)[2][e.target.selectedIndex][0]; o[k] = v;
   if (k === 'foe') return;
   if (['tempo'].includes(k)) say2('Applies from the next new game.'); else { g.o[k] = v; draw(); } };
-$('edit').onchange = e => { const p = e.target.dataset.p.split('.'), last = p.pop(); let x = T; for (const q of p) x = x[q];
-  const v = Math.round(+e.target.value), cap = p.includes('v') ? 10 : last === 'n' ? 90 : last === 'rate' ? 20 : 25;
-  x[last] = Math.max(0, Math.min(cap, v || 0)); e.target.value = x[last]; };
-$('reset').onclick = () => { T = clone(TYPES); forms(); };
+$('edit').onchange = e => { const c = clone(T), p = e.target.dataset.p.split('.'), last = p.pop(); let x = c; for (const q of p) x = x[q];
+  x[last] = e.target.value === '' ? NaN : +e.target.value; if (!setData(toCSV(c), 'Saved. Start a new game to use it.')) { let y = T; for (const q of p) y = y[q]; e.target.value = y[last]; } };
 $('run').onclick = async () => {
-  $('run').disabled = true; const out = [], n = 40, t = tempo(), opt = { ...o };
+  $('run').disabled = true; const out = [], n = 40, t = tempo(), opt = { ...o }, names = { US: new Set(guns('US').map(a => a.name)), SS: new Set(guns('SS').map(a => a.name)) };
   for (const d of ['standoff', 'hold']) {
-    const r = { d, US: 0, SS: 0, Draw: 0, days: 0, mu: 0, ms: 0, by: {} };
+    const r = { d, US: 0, SS: 0, Draw: 0, days: 0, mu: 0, ms: 0, by: {}, f: { US: [0, 0], SS: [0, 0] } };
     for (let i = 0; i < n; i++) {
       const x = playOut(t, { ...opt, usDoc: d, seed: 1000 + i });
       r[x.over]++; r.days += x.turn / 4 / n; r.mu += x.men.US / n; r.ms += x.men.SS / n;
       for (const k in x.by) if (k.startsWith('SS|')) r.by[k.slice(3)] = (r.by[k.slice(3)] || 0) + x.by[k] / n;
+      for (const s of ['US', 'SS']) for (const a of names[s]) { const q = x.fired[s + '|' + a]; if (q) { r.f[s][0] += q.n; r.f[s][1] += q.hit; } }
       $('prog').textContent = `${d === 'hold' ? 'Hold' : 'Stand off'}: ${i + 1} of ${n}`; await new Promise(f => setTimeout(f));
     }
     out.push(r);
   }
   const top = Math.max(1, ...out.flatMap(r => Object.values(r.by))), f = x => Math.round(x).toLocaleString('en');
-  $('res').innerHTML = out.map(r => `<div><h3>${r.d === 'hold' ? 'Hold' : 'Stand off'}</h3><div class="big">US win ${r.US} of ${n}</div><p>${r.Draw ? r.Draw + ' drawn. ' : ''}Average game ${r.days.toFixed(1)} days, ${f(r.mu)} US and ${f(r.ms)} SS casualties in this sector.</p><p style="margin-top:12px;color:var(--soft)">SS casualties by weapon</p><dl>${Object.entries(r.by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div><dt><span>${k}</span><span>${f(v)}</span></dt><dd style="width:${v / top * 100}%"></dd></div>`).join('')}</dl></div>`).join('');
+  $('res').innerHTML = out.map(r => `<div><h3>${r.d === 'hold' ? 'Hold' : 'Stand off'}</h3><div class="big">US win ${r.US} of ${n}</div><p>${r.Draw ? r.Draw + ' drawn. ' : ''}Average game ${r.days.toFixed(1)} days, ${f(r.mu)} US and ${f(r.ms)} SS casualties on this map.</p><p>Artillery shots per hit: ${['US', 'SS'].map(s => `${s} ${r.f[s][1] ? f(r.f[s][0] / r.f[s][1]) : 'none'}`).join(', ')}.</p><p style="margin-top:12px;color:var(--soft)">SS casualties by weapon</p><dl>${Object.entries(r.by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div><dt><span>${esc(k)}</span><span>${f(v)}</span></dt><dd style="width:${v / top * 100}%"></dd></div>`).join('')}</dl></div>`).join('');
   $('prog').textContent = ''; $('run').disabled = false;
 };
 function start(d) {
-  d = d || {}; T = d.T || clone(TYPES); o = d.o || { ...OPTS, tempo: 1, foe: 'ai' }; forms();
-  if (d.g) g = d.g; else { fresh(); for (let i = 0; i < 10; i++) auto(g); say2('This game is already under way. Pick a blue counter, or start a new game.'); const u = g.units.find(x => x.k === 'm155') || g.units.find(x => x.side === 'US'); if (u) { const m = $('msg').textContent; pick(u.id); say2(m); } }
+  if (d?.v !== 2) d = {}; let mem; try { mem = fromCSV(localStorage.getItem('standoff-data')); } catch {}
+  T = d.T || mem || clone(TYPES); o = d.o || { ...OPTS, tempo: 1, foe: 'ai' }; forms();
+  if (d.g) g = d.g; else { fresh(); for (let i = 0; i < 8; i++) auto(g); if (g.side === 'US' && g.ph === 0) autoPhase(g); say2('This game is already under way. Pick a blue counter, or start a new game.'); const u = g.units.find(x => x.side === 'US' && isArty(g.T[x.k])) || g.units.find(x => x.side === 'US'); if (u) { const m = $('msg').textContent; pick(u.id); say2(m); } }
   draw();
 }
-window.claude?.hot?.snapshot?.(() => ({ T, o, g }));
+window.claude?.hot?.snapshot?.(() => ({ v: 2, T, o, g }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
 }
 </script></body></html>

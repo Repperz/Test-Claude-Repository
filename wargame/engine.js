@@ -1,5 +1,4 @@
-/* Carpathian standoff: rules engine. No DOM here, so it runs in the browser and in Node.
-   All ratings are invented game values: ranges in hexes, hit ratings out of 10. */
+/* Carpathian standoff: rules engine. No DOM here, so it runs in the browser and in Node. Counter data is in data.js. */
 const W = 22, H = 14, N = W * H;
 const ROAD = [7, 7, 6, 5, 5, 6, 6, 7, 7, 7, 6, 6, 6, 7, 8, 8, 7, 7, 6, 6, 7, 7];
 const VILLAGES = [[3, 6], [6, 5], [13, 6], [17, 8]];
@@ -33,42 +32,15 @@ for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) {
 const dist = (a, b) => DIST[a * N + b];
 const NEAR = Array.from({ length: N }, (_, a) => [...Array(N).keys()].filter(b => dist(a, b) === 1));
 
-/* cls: s soft, a armour, g guns or parked aircraft, h aircraft in flight.
-   rate = attacks per turn (fire missions, sorties or lifts), shared by all of a token's weapons.
-   kind: direct, at (anti-armour), indirect, counter (counter-battery), air (sortie), aa (automatic). */
-const TYPES = {
-  inf:    { side: 'US', name: 'Rifle company', short: 'Rifles', icon: 'inf', cls: 's', steps: 4, men: 33, mv: 2, go: 'foot', see: 2, rate: 2, n: 6, atk: [
-            { name: 'Small arms', kind: 'direct', r: 1, v: { s: 5, g: 5 } }, { name: 'Javelin', kind: 'at', r: 2, v: { a: 6 } }] },
-  tow:    { side: 'US', name: 'TOW platoon', short: 'TOW', icon: 'truck', cls: 's', steps: 3, men: 10, mv: 4, go: 'wheel', see: 3, rate: 2, n: 2, atk: [
-            { name: 'TOW missile', kind: 'at', r: 3, v: { a: 7, g: 3 } }, { name: 'Heavy MG', kind: 'direct', r: 1, v: { s: 4, g: 4 } }] },
-  m155:   { side: 'US', name: '155mm battery', short: '155mm', icon: 'gun', cls: 'g', steps: 4, men: 25, mv: 3, go: 'wheel', see: 1, rate: 4, n: 1, atk: [
-            { name: 'Fire mission', kind: 'indirect', r: 12, v: { s: 4, a: 2, g: 4 } }, { name: 'Counter-battery', kind: 'counter', r: 14, v: { g: 6 } }] },
-  m105:   { side: 'US', name: '105mm battery', short: '105mm', icon: 'gun', cls: 'g', steps: 4, men: 20, mv: 4, go: 'wheel', see: 1, rate: 5, n: 1, atk: [
-            { name: 'Fire mission', kind: 'indirect', r: 8, v: { s: 3, a: 1, g: 3 } }, { name: 'Counter-battery', kind: 'counter', r: 8, v: { g: 4 } }] },
-  apache: { side: 'US', name: 'Apache flight (3)', short: 'Apache', icon: 'heli', cls: 'g', steps: 3, men: 2, mv: 8, go: 'air', see: 3, rate: 3, radius: 10, n: 1, atk: [
-            { name: 'Hellfire', kind: 'air', r: 4, v: { a: 8, g: 6, s: 3 } }, { name: 'Rockets and gun', kind: 'air', r: 2, v: { s: 6, g: 6 } }] },
-  lift:   { side: 'US', name: 'Black Hawk and Chinook lift', short: 'Airlift', icon: 'heli', cls: 'g', steps: 3, men: 5, mv: 8, go: 'air', see: 2, rate: 2, radius: 10, n: 1, atk: [] },
-  drone:  { side: 'US', name: 'Drone section', short: 'Drones', icon: 'drone', cls: 's', steps: 3, men: 5, mv: 3, go: 'foot', see: 7, rate: 0, n: 2, atk: [] },
-  seal:   { side: 'US', name: 'SEAL troop', short: 'SEALs', icon: 'inf', cls: 's', steps: 2, men: 16, mv: 4, go: 'foot', see: 4, rate: 1, stealth: true, n: 1, atk: [
-            { name: 'Raid', kind: 'direct', r: 1, v: { s: 4, g: 7 } }] },
-  gren:   { side: 'SS', name: 'Grenadier battalion', short: 'Infantry', icon: 'inf', cls: 's', steps: 6, men: 100, mv: 2, go: 'foot', see: 2, rate: 2, n: 72, atk: [
-            { name: 'Small arms and mortars', kind: 'direct', r: 1, v: { s: 3, g: 4 } }, { name: 'Machine guns (AA)', kind: 'aa', r: 1, v: { h: 1 } }] },
-  pz:     { side: 'SS', name: 'Panzer group (6 tanks)', short: 'Panzers', icon: 'tank', cls: 'a', steps: 3, men: 10, mv: 4, go: 'wheel', see: 2, rate: 2, n: 11, atk: [
-            { name: 'Tank guns', kind: 'direct', r: 1, v: { s: 5, g: 5 } }] },
-  tiger:  { side: 'SS', name: 'Tiger group (6 tanks)', short: 'Tigers', icon: 'tank', cls: 'a', steps: 3, men: 10, mv: 3, go: 'wheel', see: 2, rate: 2, n: 4, atk: [
-            { name: 'Heavy tank guns', kind: 'direct', r: 2, v: { s: 5, g: 5 } }] },
-  how:    { side: 'SS', name: 'Howitzer battalion', short: 'Howitzers', icon: 'gun', cls: 'g', steps: 4, men: 100, mv: 2, go: 'wheel', see: 1, rate: 4, n: 11, atk: [
-            { name: 'Barrage', kind: 'indirect', r: 7, v: { s: 2, g: 3 } }] },
-  heavy:  { side: 'SS', name: 'Heavy gun battery', short: 'Heavy guns', icon: 'gun', cls: 'g', steps: 2, men: 60, mv: 1, go: 'wheel', see: 1, rate: 2, n: 3, atk: [
-            { name: 'Long-range barrage', kind: 'indirect', r: 11, v: { s: 3, g: 4 } }] },
-  f88:    { side: 'SS', name: '88mm battery', short: '88s', icon: 'gun', cls: 'g', steps: 3, men: 40, mv: 2, go: 'wheel', see: 2, rate: 2, n: 5, atk: [
-            { name: 'Direct fire', kind: 'direct', r: 2, v: { s: 4, g: 4 } }, { name: 'Heavy flak', kind: 'aa', r: 3, v: { h: 2 } }] },
-  flak:   { side: 'SS', name: 'Light flak battery', short: 'Flak', icon: 'gun', cls: 'g', steps: 3, men: 30, mv: 3, go: 'wheel', see: 2, rate: 2, n: 5, atk: [
-            { name: 'Cannon', kind: 'direct', r: 1, v: { s: 4, g: 3 } }, { name: 'Light flak', kind: 'aa', r: 2, v: { h: 3 } }] },
-};
-const OPTS = { seed: 1944, entry: 10, breakUS: 60, breakSS: 35, learn: 3, days: 20, usDoc: 'standoff', ssDoc: 'assault' };
-const START = { inf: [[9, 7], [9, 5], [9, 9], [10, 6], [8, 3], [8, 11]], tow: [[10, 7], [8, 6]], m155: [[2, 7]], m105: [[4, 6]],
-  apache: [[1, 6]], lift: [[1, 8]], drone: [[8, 7], [7, 5]], seal: [[13, 3]] };
+if (typeof require !== 'undefined' && typeof module !== 'undefined') Object.assign(globalThis, require('./data.js'));
+const TYPES = fromCSV(PRESETS.post[1]);
+const OPTS = { seed: 1944, entry: 15, breakUS: 60, breakSS: 35, learn: 3, days: 20, usDoc: 'standoff', ssDoc: 'assault' };
+const STEPS = ['Reconnaissance', 'Artillery', 'Air', 'Manoeuvre', 'Consolidation'];
+const isArty = t => t.atk.some(a => a.kind === 'indirect');
+/* US starting hexes by role; extras go to the nearest free hex. */
+const START = { arty: [[2, 7], [4, 6], [3, 5]], air: [[1, 6], [1, 8], [0, 7]], scan: [[8, 7], [7, 5], [9, 3], [8, 10]],
+  line: [[9, 7], [9, 5], [9, 9], [10, 6], [8, 3], [8, 11], [10, 7], [8, 6], [7, 7]] };
+const role = t => isArty(t) ? 'arty' : t.go === 'air' ? 'air' : t.scan ? 'scan' : 'line';
 
 const rnd = g => { g.s = (g.s + 0x6D2B79F5) | 0; let t = Math.imul(g.s ^ g.s >>> 15, 1 | g.s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const foe = s => s === 'US' ? 'SS' : 'US';
@@ -78,20 +50,20 @@ const day = g => 1 + ((g.turn - 1) >> 2);
 function newGame(T = TYPES, opts = {}) {
   const o = { ...OPTS, ...opts };
   const g = { o, T, s: o.seed | 0, turn: 1, side: 'US', units: [], pool: {}, id: 1, log: [], over: null,
-    total: { US: 0, SS: 0 }, lost: { US: 0, SS: 0 }, men: { US: 0, SS: 0 }, by: {} };
+    total: { US: 0, SS: 0 }, lost: { US: 0, SS: 0 }, men: { US: 0, SS: 0 }, by: {}, fired: {}, ph: 0 };
   for (const k in T) {
     const t = T[k];
     g.total[t.side] += t.n * t.steps;
     if (t.side === 'SS') g.pool[k] = t.n;
     else for (let i = 0; i < t.n; i++) {
-      const p = START[k][i % START[k].length]; let h = p[0] + p[1] * W;
+      const q = START[role(t)], p = q[i % q.length]; let h = p[0] + p[1] * W;
       if (!roomFor(g, h, 'US', t)) h = [...Array(N).keys()].filter(x => x % W < 9 && roomFor(g, x, 'US', t)).sort((a, b) => dist(a, h) - dist(b, h))[0];
       if (h !== undefined) add(g, k, h);
     }
   }
   return g;
 }
-function add(g, k, h) { const t = g.T[k]; g.units.push({ id: g.id++, k, side: t.side, h, st: t.steps, mp: t.mv, shots: t.rate, react: 2, moved: false, shown: 0 }); }
+function add(g, k, h) { const t = g.T[k]; g.units.push({ id: g.id++, k, side: t.side, h, st: t.steps, mp: t.mv, shots: t.rate, react: 2, scans: t.scan, dug: t.side === 'US', limber: false, shown: 0, spot: 0 }); }
 const at = (g, h) => g.units.filter(u => u.h === h);
 function roomFor(g, h, side, t) {
   if (COST[t.go][TERRAIN[h]] > 50) return false;
@@ -101,7 +73,7 @@ function roomFor(g, h, side, t) {
 }
 /* Seen if a unit is close enough, or if the target gave itself away by firing. */
 function seen(g, t) {
-  if (t.shown > 0) return true;
+  if (t.shown > 0 || t.spot > 0) return true;
   const T = g.T[t.k], hide = COVER[TERRAIN[t.h]] ? 1 : 0;
   for (const u of g.units) if (u.side !== t.side) {
     const d = dist(u.h, t.h);
@@ -112,19 +84,24 @@ function seen(g, t) {
   }
   return false;
 }
+/* Hit rating after cover and conditions, then scaled by how many of the shots land on target.
+   Poor accuracy means more shots for the same effect. */
 function chance(g, u, a, t, d) {
   const T = g.T[u.k], base = a.v[g.T[t.k].cls];
   if (!base) return 0;
   let x = base - COVER[TERRAIN[t.h]] * (a.kind === 'indirect' || a.kind === 'counter' ? .5 : 1);
-  if (t.side === 'US' && !t.moved) x -= 1;                       // two weeks of digging
+  if (t.dug) x -= 1;
   if (u.side === 'SS' && isNight(g)) x -= 1;
   if (u.side === 'US' && d >= 2 && g.o.learn > 0) x -= Math.min(2, Math.floor((day(g) - 1) / g.o.learn));
-  return Math.max(.05, Math.min(.95, x / 10)) * (.5 + .5 * u.st / T.steps);
+  const landing = a.rds * a.acc / 100 * (.5 + .5 * u.st / T.steps);
+  return Math.min(.97, 1 - (1 - Math.max(.05, Math.min(.95, x / 10))) ** (landing / a.need));
 }
+function tally(g, u, a, hit) { const f = g.fired[u.side + '|' + a.name] ||= { n: 0, hit: 0 }; f.n += a.rds; if (hit) f.hit++; }
 /* Aircraft fire from the hex inside their stand-off range with the least known flak. */
 function firingHex(g, u, a, t) {
   const flak = aaOf(g, foe(u.side)).filter(f => seen(g, f.u)), rad = g.T[u.k].radius;
   let best = -1, score = 1e9;
+  if (dist(u.h, t.h) > rad + a.r) return best;
   for (let h = 0; h < N; h++) {
     const d = dist(h, t.h);
     if (d > a.r || d < 1 || dist(u.h, h) > rad) continue;
@@ -134,18 +111,19 @@ function firingHex(g, u, a, t) {
   return best;
 }
 const aaOf = (g, side) => { const o = []; for (const u of g.units) if (u.side === side) for (const a of g.T[u.k].atk) if (a.kind === 'aa') o.push({ u, a }); return o; };
-/* Returns {p, from} if the attack is legal, otherwise {why}. */
+/* Returns {p} if the attack is legal, otherwise {why}. */
 function check(g, u, i, t) {
   const a = g.T[u.k].atk[i];
   if (!a || a.kind === 'aa') return { why: 'Fires automatically at aircraft' };
+  const ph = a.kind === 'indirect' || a.kind === 'counter' ? 1 : a.kind === 'air' ? 2 : 3;
+  if (g.ph !== ph) return { why: `Used in the ${STEPS[ph].toLowerCase()} phase` };
   if (u.shots < 1) return { why: 'No attacks left this turn' };
   if (!a.v[g.T[t.k].cls]) return { why: 'Wrong weapon for that target' };
   if (a.kind === 'counter' && !(t.shown > 0 && g.T[t.k].cls === 'g')) return { why: 'Counter-battery needs guns that have fired' };
-  let from = u.h;
-  if (a.kind === 'air') { from = firingHex(g, u, a, t); if (from < 0) return { why: 'Beyond sortie radius' }; }
-  else if (dist(u.h, t.h) > a.r) return { why: 'Out of range' };
+  const air = a.kind === 'air', far = dist(u.h, t.h);
+  if (far > a.r + (air ? g.T[u.k].radius : 0)) return { why: air ? 'Beyond sortie radius' : 'Out of range' };
   if (!seen(g, t)) return { why: 'Not spotted' };
-  return { p: chance(g, u, a, t, dist(from, t.h)), from };
+  return { p: chance(g, u, a, t, air ? a.r : far), from: u.h };
 }
 function say(g, m) { g.log.push({ t: g.turn, m }); if (g.log.length > 120) g.log.shift(); }
 function hit(g, t, why) {
@@ -161,6 +139,7 @@ function fire(g, u, i, t) {
   const c = check(g, u, i, t); if (c.why || g.over) return c;
   const a = g.T[u.k].atk[i], T = g.T[u.k]; u.shots--;
   if (a.kind === 'air') {
+    c.from = firingHex(g, u, a, t);
     for (const f of aaOf(g, foe(u.side))) if (f.u.react > 0 && dist(f.u.h, c.from) <= f.a.r) {
       f.u.react--; f.u.shown = 2;
       if (rnd(g) < f.a.v.h / 10 * f.u.st / g.T[f.u.k].steps) { hit(g, u, f.a.name); say(g, `${T.name} hit by ${f.a.name.toLowerCase()}`); }
@@ -169,12 +148,13 @@ function fire(g, u, i, t) {
   }
   if (a.kind === 'indirect' || a.kind === 'counter') u.shown = 2;    // firing gives the guns away
   const h = rnd(g) < c.p;
+  tally(g, u, a, h);
   if (h) hit(g, t, a.name);
   return { ...c, hit: h };
 }
 function reach(g, u) {
   const t = g.T[u.k], cost = COST[t.go], out = new Map([[u.h, 0]]), q = [u.h], foes = new Set(), full = new Map();
-  if (g.over) return out;
+  if (g.over || !(g.ph === 3 || g.ph === 0 && t.scan)) return out;
   for (const x of g.units) if (x.side !== u.side) foes.add(x.h); else if (x !== u) full.set(x.h, (full.get(x.h) || 0) + 1);
   const zone = h => t.go !== 'air' && NEAR[h].some(n => foes.has(n));
   while (q.length) {
@@ -192,8 +172,8 @@ function reach(g, u) {
 function move(g, u, h, m = reach(g, u)) {
   if (h === u.h || !m.has(h)) return false;
   u.mp -= m.get(h); u.h = h;
-  if (!u.moved && g.T[u.k].cls === 'g' && g.T[u.k].go === 'wheel') u.shots = Math.floor(u.shots / 2); // limber up, set up again
-  u.moved = true; reaction(g, u);
+  if (isArty(g.T[u.k])) u.limber = true;                         // guns that move fire half as much next turn
+  u.dug = false; reaction(g, u);
   return true;
 }
 /* A token that moves into range draws defensive fire. */
@@ -204,32 +184,56 @@ function reaction(g, u) {
     const a = g.T[f.k].atk.find(a => (a.kind === 'direct' || a.kind === 'at') && a.r >= d && a.v[g.T[u.k].cls]);
     if (!a || !seen(g, u)) continue;
     f.react--;
-    if (rnd(g) < chance(g, f, a, u, d)) hit(g, u, a.name);
+    const ok = rnd(g) < chance(g, f, a, u, d); tally(g, f, a, ok); if (ok) hit(g, u, a.name);
   }
 }
-const canLift = (g, l, u) => l.shots > 0 && u.side === l.side && u !== l && g.T[u.k].go !== 'air' && dist(l.h, u.h) <= g.T[l.k].radius;
+const canLift = (g, l, u) => g.ph === 3 && g.T[l.k].go === 'air' && !g.T[l.k].atk.length && l.shots > 0 && u.side === l.side && u !== l && g.T[u.k].go !== 'air' && dist(l.h, u.h) <= g.T[l.k].radius;
 const canDrop = (g, l, u, h) => h !== u.h && dist(l.h, h) <= g.T[l.k].radius && roomFor(g, h, u.side, g.T[u.k]) && !NEAR[h].some(n => g.units.some(x => x.side !== u.side && x.h === n));
 function lift(g, l, u, h) {
   if (g.over || !canLift(g, l, u) || !canDrop(g, l, u, h)) return false;
-  l.shots--; u.h = h; u.mp = 0; u.moved = true; if (g.T[u.k].cls === 'g') u.shots = Math.floor(u.shots / 2);
+  l.shots--; u.h = h; u.mp = 0; u.dug = false; if (isArty(g.T[u.k])) u.limber = true;
   say(g, `${g.T[u.k].name} airlifted`); return true;
 }
+/* Reconnaissance: look at a hex up to two beyond normal sight. Everything in or next to it stays spotted this turn. */
+const canScan = (g, u, h) => !g.over && g.ph === 0 && u.scans > 0 && dist(u.h, h) <= g.T[u.k].see + 2 - (u.side === 'SS' && isNight(g) ? 2 : 0);
+function scan(g, u, h) {
+  if (!canScan(g, u, h)) return -1;
+  u.scans--; let n = 0;
+  for (const t of g.units) if (t.side !== u.side && dist(t.h, h) <= 1 && !(g.T[t.k].stealth && t.h !== h)) { if (!seen(g, t)) n++; t.spot = 1; }
+  return n;
+}
+/* Consolidation: a counter with an unused attack (or no weapons) and no enemy beside it digs in. */
+const canDig = (g, u) => !g.over && g.ph === 4 && !u.dug && g.T[u.k].go !== 'air' && (u.shots > 0 || !g.T[u.k].rate) && !NEAR[u.h].some(n => g.units.some(x => x.side !== u.side && x.h === n));
+function dig(g, u) { if (!canDig(g, u)) return false; u.shots = 0; u.dug = true; return true; }
+/* SS arrivals keep the overall force mix; massing first brings guns and flak forward. */
 function reinforce(g) {
-  const want = g.o.ssDoc === 'methodical' ? ['how', 'heavy', 'flak', 'f88', 'gren', 'pz', 'tiger'] : ['gren', 'pz', 'flak', 'gren', 'how', 'gren', 'tiger', 'f88', 'heavy', 'gren'];
-  let left = g.o.entry, i = 0, idle = 0;
-  while (left > 0 && idle < want.length) {
-    const k = want[i++ % want.length];
-    const h = g.pool[k] > 0 ? [...Array(N).keys()].filter(h => h % W >= W - 2 && roomFor(g, h, 'SS', g.T[k])) : [];
-    if (h.length) { add(g, k, h[Math.floor(rnd(g) * h.length)]); g.pool[k]--; left--; idle = 0; } else idle++;
+  let left = g.o.entry;
+  const room = t => { const o = []; for (let h = 0; h < N; h++) if (h % W >= W - 2 && roomFor(g, h, 'SS', t)) o.push(h); return o; };
+  const no = new Set();
+  while (left > 0) {
+    let sum = 0; const w = [];
+    for (const k in g.pool) if (g.pool[k] > 0 && !no.has(k)) { const x = g.pool[k] * (g.o.ssDoc === 'methodical' && g.T[k].cls === 'g' ? 3 : 1); w.push([k, x]); sum += x; }
+    if (!sum) break;
+    let r = rnd(g) * sum, k = w[w.length - 1][0]; for (const [q, x] of w) if ((r -= x) < 0) { k = q; break; }
+    const h = room(g.T[k]); if (!h.length) { no.add(k); continue; }
+    add(g, k, h[Math.floor(rnd(g) * h.length)]); g.pool[k]--; left--;
   }
 }
+/* Phases with nothing to do (such as Air for the SS) are skipped. */
+function idle(g) {
+  const T = g.units.filter(u => u.side === g.side).map(u => g.T[u.k]);
+  return g.ph === 0 ? !T.some(t => t.scan) : g.ph === 1 ? !T.some(isArty) : g.ph === 2 ? !T.some(t => t.atk.some(a => a.kind === 'air')) : false;
+}
+function nextPhase(g) { if (g.over) return; do { if (++g.ph > 4) return endTurn(g); } while (idle(g)); }
 function endTurn(g) {
   if (g.over) return;
   for (const u of g.units) if (u.side === g.side && u.shown > 0) u.shown--;
-  g.side = foe(g.side);
+  for (const u of g.units) u.spot = 0;
+  g.ph = 0; g.side = foe(g.side);
   if (g.side === 'US' && ++g.turn > g.o.days * 4) { g.turn--; g.over = 'Draw'; return; }
-  for (const u of g.units) if (u.side === g.side) { u.mp = g.T[u.k].mv; u.shots = g.T[u.k].rate; u.react = 2; u.moved = false; }
+  for (const u of g.units) if (u.side === g.side) { u.mp = g.T[u.k].mv; u.shots = u.limber ? Math.floor(g.T[u.k].rate / 2) : g.T[u.k].rate; u.limber = false; u.react = 2; u.scans = g.T[u.k].scan; }
   if (g.side === 'SS') reinforce(g);
+  if (idle(g)) nextPhase(g);
 }
 
 /* ---------- Computer players ---------- */
@@ -251,49 +255,60 @@ function field(g, goals, go) {
   while (q.length) { const h = q.shift(); for (const n of NEAR[h]) { const k = f[h] + COST[go][TERRAIN[n]]; if (k < f[n]) { f[n] = k; q.push(n); } } }
   return f;
 }
-function playSS(g) {
+/* Scan where the most unseen enemies are likely: the computer uses true positions, so its scouts are good guessers. */
+function scout(g) {
+  for (const u of g.units.filter(u => u.side === g.side && u.scans > 0)) while (u.scans > 0) {
+    const n = new Map();
+    for (const t of g.units) if (t.side !== u.side && !seen(g, t)) for (const h of [t.h, ...NEAR[t.h]]) if (canScan(g, u, h)) n.set(h, (n.get(h) || 0) + 1);
+    if (!n.size) break;
+    scan(g, u, [...n].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0]);
+  }
+}
+const mineOf = g => g.units.filter(u => u.side === g.side);
+function phaseSS(g) {
+  if (g.ph === 0) return scout(g);
+  if (g.ph === 4) return mineOf(g).filter(u => isArty(g.T[u.k])).forEach(u => dig(g, u));
+  if (g.ph !== 3) return mineOf(g).forEach(u => shootAll(g, u));
   const goals = [...new Set(g.units.filter(u => u.side === 'US').map(u => u.h))];
   // Guns, tanks and trucks cannot reach a mountain hex, so aim them at the hexes beside it.
-  const f = { foot: field(g, goals, 'foot'), wheel: field(g, [...new Set(goals.flatMap(h => [h, ...NEAR[h]]))], 'wheel') };
-  const mine = g.units.filter(u => u.side === 'SS'), near = u => Math.min(...goals.map(h => dist(h, u.h)));
-  const gun = u => ['how', 'heavy'].includes(u.k);
-  mine.filter(gun).forEach(u => shootAll(g, u));
-  const fighters = mine.filter(u => !gun(u)), massed = fighters.filter(u => near(u) <= 5).length >= 14;
+  const f = { foot: field(g, goals, 'foot'), wheel: field(g, [...new Set(goals.flatMap(h => [h, ...NEAR[h]]))], 'wheel') }; f.air = f.foot;
+  const near = new Map(), mine = mineOf(g);
+  for (const u of mine) { let d = 99; for (const h of goals) d = Math.min(d, dist(h, u.h)); near.set(u, d); }
+  const massed = mine.filter(u => !isArty(g.T[u.k]) && near.get(u) <= 5).length >= 14;
   const go = g.o.ssDoc === 'assault' || (g.o.ssDoc === 'methodical' ? massed : (g.turn - 1) % 4 >= 2);
-  for (const u of mine.sort((a, b) => near(a) - near(b))) {
+  for (const u of mine.sort((a, b) => near.get(a) - near.get(b))) {
     if (u.st <= 0 || g.over) continue;
-    const d = near(u), t = g.T[u.k];
-    if (gun(u)) { if (u.shots < t.rate || d <= t.atk[0].r - 1) continue; }
-    else if (d <= 1) { shootAll(g, u); continue; }
-    else if (!go && d <= 4) { shootAll(g, u); continue; }
+    const d = near.get(u), t = g.T[u.k];
+    if (isArty(t)) { if (d <= Math.max(...t.atk.map(a => a.r)) - 1) continue; }
+    else if (d <= 1 || !go && d <= 4) { shootAll(g, u); continue; }
     const m = reach(g, u); let h = u.h, b = f[t.go][u.h];
     for (const x of m.keys()) if (f[t.go][x] < b) { b = f[t.go][x]; h = x; }
     move(g, u, h, m); if (u.st > 0) shootAll(g, u);
   }
 }
-function playUS(g) {
-  const mine = () => g.units.filter(u => u.side === 'US'), foes = () => g.units.filter(u => u.side === 'SS' && seen(g, u));
-  const near = h => { let d = 99; for (const x of foes()) d = Math.min(d, dist(x.h, h)); return d; };
-  const order = ['m155', 'm105', 'apache', 'tow', 'inf', 'seal'];
-  for (const k of order) for (const u of mine().filter(u => u.k === k)) shootAll(g, u);
-  if (g.o.usDoc === 'hold') return;
-  const keep = { inf: 3, tow: 4, m155: 7, m105: 6, apache: 6, lift: 6, drone: 4, seal: 2 };
-  const threat = foes().map(x => x.h), gap = h => { let d = 99; for (const x of threat) d = Math.min(d, dist(x, h)); return d; };
-  const helo = mine().find(u => u.k === 'lift');
-  for (const u of mine().sort((a, b) => gap(a.h) - gap(b.h))) {
+function phaseUS(g) {
+  if (g.ph === 0) return scout(g);
+  if (g.ph === 4) return mineOf(g).forEach(u => dig(g, u));
+  mineOf(g).forEach(u => { if (g.T[u.k].atk.length) shootAll(g, u); });
+  if (g.ph !== 3 || g.o.usDoc === 'hold') return;
+  const threat = g.units.filter(u => u.side === 'SS' && seen(g, u)).map(x => x.h), gap = h => { let d = 99; for (const x of threat) d = Math.min(d, dist(x, h)); return d; };
+  const KEEP = { arty: 6, air: 6, scan: 4, line: 3 }, helos = mineOf(g).filter(u => g.T[u.k].go === 'air' && !g.T[u.k].atk.length);
+  for (const u of mineOf(g).sort((a, b) => gap(a.h) - gap(b.h))) {
     if (g.over || u.st <= 0) continue;
-    const d = gap(u.h); if (d >= keep[u.k]) continue;
-    if (helo && helo.st > 0 && u !== helo && d <= 2 && canLift(g, helo, u)) {
+    const keep = KEEP[role(g.T[u.k])], d = gap(u.h); if (d >= keep) continue;
+    const helo = d <= 2 && helos.find(x => x.st > 0 && canLift(g, x, u));
+    if (helo) {
       let b = d + 2, h = -1;
-      for (let x = 0; x < N; x++) { const e = Math.min(gap(x), keep[u.k] + 1); if (e > b && canDrop(g, helo, u, x)) { b = e; h = x; } }
+      for (let x = 0; x < N; x++) { const e = Math.min(gap(x), keep + 1); if (e > b && canDrop(g, helo, u, x)) { b = e; h = x; } }
       if (h >= 0) { lift(g, helo, u, h); continue; }
     }
-    const m = reach(g, u); let h = u.h, b = Math.min(d, keep[u.k]) + COVER[TERRAIN[u.h]] * .2;
-    for (const x of m.keys()) { const s = Math.min(gap(x), keep[u.k]) + COVER[TERRAIN[x]] * .2; if (s > b) { b = s; h = x; } }
+    const m = reach(g, u); let h = u.h, b = Math.min(d, keep) + COVER[TERRAIN[u.h]] * .2;
+    for (const x of m.keys()) { const s = Math.min(gap(x), keep) + COVER[TERRAIN[x]] * .2; if (s > b) { b = s; h = x; } }
     move(g, u, h, m);
   }
 }
-const auto = g => { (g.side === 'US' ? playUS : playSS)(g); endTurn(g); };
+const autoPhase = g => { (g.side === 'US' ? phaseUS : phaseSS)(g); nextPhase(g); };
+const auto = g => { const s = g.side, t = g.turn; while (!g.over && g.side === s && g.turn === t) autoPhase(g); };
 function playOut(T, opts) { const g = newGame(T, opts); while (!g.over) auto(g); return g; }
 
-if (typeof module !== 'undefined') module.exports = { TYPES, OPTS, newGame, playOut, auto, endTurn, move, reach, fire, check, lift, seen, dist, N, W, TERRAIN };
+if (typeof module !== 'undefined') module.exports = { TYPES, OPTS, STEPS, newGame, playOut, auto, autoPhase, nextPhase, endTurn, move, reach, fire, check, chance, lift, scan, dig, seen, dist, N, W, TERRAIN };
